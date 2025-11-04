@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>FJL · 生日快乐</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+    font-family:"微软雅黑",sans-serif;
+    height:100vh;overflow:hidden;
+    background:#000;color:#fff;
+}
+canvas{position:absolute;top:0;left:0;width:100%;height:100%;}
+.msg{
+    position:absolute;
+    color:#fff;
+    padding:6px 12px;
+    border-radius:18px;
+    font-size:15px;
+    font-weight:600;
+    opacity:0;
+    white-space:nowrap;
+    background:var(--bg);
+    animation: float 26s linear var(--delay) forwards;
+}
+@keyframes float{
+    0%{opacity:0;transform:translate(var(--sx), var(--sy)) scale(.8)}
+    15%{opacity:1;}
+    80%{transform:translate(var(--mx), var(--my)) scale(1);}
+    100%{opacity:0;}
+}
+.wordMode .msg{
+    transition: all 1.8s ease;
+    opacity:1!important;
+    transform:translate(var(--tx), var(--ty)) scale(1.1); /* 稍微减小缩放 */
+}
+.emoji{
+    position:absolute;
+    animation: drop 2.8s linear forwards;
+    font-size:26px;
+}
+@keyframes drop{
+    from{opacity:1;transform:translateY(-30px);}
+    to{opacity:0;transform:translateY(80vh);}
+}
+.music{
+   position: fixed; right: 14px; top: 14px;
+   width: 42px; height: 42px;
+   border-radius: 50%;
+   background: rgba(255,255,255,.3);
+   backdrop-filter: blur(8px);
+   display:flex;justify-content:center;align-items:center;
+   font-size:18px; cursor:pointer;
+}
+.music.playing{ animation: spin 3s linear infinite; }
+@keyframes spin{100%{transform:rotate(360deg)}}
+.birthday-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 160px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,255,255,0.5);
+    z-index: 1;
+    pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div id="stage"></div>
+<div class="birthday-text">生日快乐</div>
+
+<audio id="bgm" src="assets/music/happybirthday.mp3" loop></audio>
+<div class="music" id="musicBtn">🎵</div>
+
+<script>
+// 使用提供的文案
+const texts = [
+    "你值得所有美好","慢慢来没关系","你已经做得很好了","好运正在向你靠近","你是独一无二的",
+    "好好吃饭","愿你永远被温柔以待","你本来就很优秀","保持热爱，保持勇敢","FJL",
+    "今天你是最亮的星","愿快乐与你常伴","Happy Birthday","梦想终会实现","勇敢做自己",
+    "要一往无前","感恩遇见你","好好睡觉","你是最棒的","FJL",
+    "一定要","未来可期","做自己的太阳","心怀希望","一切都会更好",
+    "今天特别为你","愿你心想事成","每天开心","美好如期而至","每一天都是礼物",
+    "勇敢追逐梦想","你是幸运的","希望你快乐","保持初心","今天要开心啊",
+    "要勇敢","做快乐的自己","梦想照亮前路","坚持就是胜利","你是重要的",
+    "愿你无忧无虑","要不负众望","保持好奇心","莉姐","你是特别的",
+    "愿你健康平安","快乐很简单","Happy Birthday","你是坚强的","生活充满可能",
+    "莉姐","要长大","Happy Birthday","你是美丽的","心灵永远年轻",
+    "愿你勇敢前行","梦想不会遥远","快乐无处不在","你是自由的","做自己想做的事",
+    "莉姐","每一天都精彩","保持积极心态","你是被珍视的","Happy Birthday",
+    "愿你拥有所有","要快乐","FJL","莉姐","快乐永不停歇",
+    "愿你梦想成真","Happy Birthday","每天快乐","你是被爱的","生活充满奇迹",
+    "我好想你","快乐与你相随","友谊长存心间","Happy Birthday","保持热情",
+    "愿你拥有力量","Happy Birthday","你还好吗","我好想你","生活充满希望",
+    "愿你永远快乐","别逞强","保持善良之心","莉姐","停下来休息",
+    "真的很想","每一天都幸运","Happy Birthday","你是被需要的","Happy Birthday",
+    "愿你拥有勇气","快乐永远相伴","保持开放心态","你是被尊重的","每一天都值得",
+    "最近如何","爱是永恒答案","你是被欣赏的","保持乐观精神","Happy Birthday",
+    "我好想你","Happy Birthday","Happy Birthday","你是被记住的","每一天都美好",
+    "愿你收获成长","好想你","再见啦","保持勇敢前行","生活充满惊喜",
+    "你过得好吗","快乐永远存在","无忧无虑","你是被珍惜的","每一天都特别"
+];
+const emojis = ["🎂","🎉","⭐","🍰","🎈","👑","✨"];
+
+function randomBG(){
+    const g=[['#ff9a9e','#fecfef'],['#84fab0','#8fd3f4'],['#f6d365','#fda085'],['#5ee7df','#b490ca']];
+    let [c1,c2]=g[Math.random()*g.length|0];
+    return `linear-gradient(120deg,${c1},${c2})`;
+}
+
+const stage=document.getElementById("stage");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const w=canvas.width=window.innerWidth;
+const h=canvas.height=window.innerHeight;
+
+function createMsg(i){
+    const el=document.createElement("div");
+    el.className="msg";
+    el.textContent = texts[Math.random()*texts.length|0];
+    el.style.setProperty("--bg", randomBG());
+    el.style.setProperty("--sx",(Math.random()*w)+"px");
+    el.style.setProperty("--sy",(Math.random()*h)+"px");
+    el.style.setProperty("--mx",(Math.random()*w)+"px");
+    el.style.setProperty("--my",(Math.random()*h)+"px");
+    el.style.setProperty("--delay",(i*0.2)+"s");
+    stage.appendChild(el);
+}
+
+function drawWord(){
+    // 清空画布
+    ctx.clearRect(0,0,w,h);
+    
+    // 计算"生日快乐"文字的位置和尺寸
+    const textX = w/2;
+    const textY = h/2;
+    const textWidth = 500; // 预估文字宽度
+    const textHeight = 180; // 预估文字高度
+    
+    // 计算环绕路径上的点
+    let pts = [];
+    const radius = Math.min(w, h) * 0.35; // 环绕半径
+    const centerX = textX;
+    const centerY = textY;
+    
+    // 生成环绕在文字周围的点
+    const numPoints = 100;
+    for(let i = 0; i < numPoints; i++) {
+        const angle = (i / numPoints) * Math.PI * 2;
+        // 使用椭圆路径，使环绕更自然
+        const x = centerX + radius * Math.cos(angle) * 1.5;
+        const y = centerY + radius * Math.sin(angle);
+        pts.push({x, y});
+    }
+    
+    document.querySelectorAll(".msg").forEach((el,i)=>{
+        if(i>=pts.length)return;
+        el.style.setProperty("--tx",pts[i].x+"px");
+        el.style.setProperty("--ty",pts[i].y+"px");
+    });
+}
+
+function dropEmoji(){
+    let e=document.createElement("div");
+    e.className="emoji";
+    e.textContent = emojis[Math.random()*emojis.length|0];
+    e.style.left = Math.random()*w+"px";
+    document.body.appendChild(e);
+    setTimeout(()=>e.remove(),2600);
+}
+
+function start(){
+    for(let i=0;i<100;i++) createMsg(i);
+    setTimeout(()=>{
+        document.body.classList.add("wordMode");
+        drawWord();
+        let rain=setInterval(dropEmoji,150);
+        setTimeout(()=>clearInterval(rain),10000);
+    },24000);
+}
+start();
+
+const bgm=document.getElementById("bgm");
+document.body.addEventListener("click",()=>bgm.play(),{once:true});
+const musicBtn=document.getElementById("musicBtn");
+musicBtn.addEventListener("click",()=>{
+    if(bgm.paused){bgm.play();musicBtn.classList.add("playing")}
+    else{bgm.pause();musicBtn.classList.remove("playing")}
+});
+</script>
+</body>
+</html>
